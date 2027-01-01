@@ -1,30 +1,29 @@
-# How to Interpret MM-PBSA Results
+# How to Interpret MM-PBSA / MM-GBSA Results (v2.0.0)
 
-When `gmx_MMPBSA` finishes, it produces a file called `FINAL_RESULTS_MMPBSA.dat`. 
-If you open this file, you will see a lot of numbers. Here is what they actually mean.
+When `gmx_MMPBSA` finishes, it produces `FINAL_RESULTS_MMPBSA.dat` and `FINAL_RESULTS_MMPBSA.csv`.
+
+> **CRITICAL REPORTING NOTE (`ΔH_eff` vs. `ΔG`):**
+> Standard single-trajectory `gmx_MMPBSA` runs **without** normal-mode (`NMA`), quasi-harmonic (`QH`), or interaction-entropy (`IE`) calculations omit solute configurational entropy (`−TΔS`).
+> Always report those values strictly as **effective binding enthalpy (`ΔH_eff`)** for **relative within-receptor comparison**, NOT as absolute binding free energies (`ΔG`) or experimental `Kd` values.
 
 ## The Core Equation
-**ΔG (Binding Free Energy) = ΔE_vdW + ΔE_elec + ΔG_polar + ΔG_nonpolar**
+**`ΔH_eff = ΔE_vdW + ΔE_elec + ΔG_polar + ΔG_nonpolar`** (`−TΔS` omitted)
 
-*Note: In MM-PBSA, a **NEGATIVE** ΔG means favorable binding. A **POSITIVE** ΔG means the ligand does not want to bind.*
+*Negative values indicate more favorable enthalpic compatibility in the sampled window.*
 
-### 1. VDWAALS (Van der Waals Energy)
-*   **What it is:** The energy of shape complementarity and hydrophobic packing.
-*   **Interpretation:** Highly negative values mean the ligand fits perfectly inside the pocket (like a jigsaw puzzle piece). 
+### 1. `ΔVDWAALS` (Van der Waals Energy)
+Shape complementarity and hydrophobic packing inside the pocket.
 
-### 2. EEL (Electrostatic Energy)
-*   **What it is:** The energy from Hydrogen bonds, salt bridges, and charged interactions.
-*   **Interpretation:** Highly negative values mean your ligand forms strong H-bonds with the receptor.
+### 2. `ΔEEL` (Electrostatic Energy)
+Coulombic attraction from hydrogen bonds, salt bridges, and polar contacts.
 
-### 3. EPB (Polar Solvation Energy)
-*   **What it is:** The energy penalty of stripping water molecules away from the protein and ligand so they can bind together.
-*   **Interpretation:** This is almost always a **highly positive** (unfavorable) number. Polar atoms *like* being in water. Forcing them into a dry binding pocket costs energy.
+### 3. `ΔEPB` / `ΔEGB` (Polar Solvation Penalty)
+Desolvation cost of removing water from polar groups during binding (typically positive/unfavorable).
 
-### 4. ENPOLAR (Non-Polar Solvation Energy)
-*   **What it is:** The hydrophobic effect. 
-*   **Interpretation:** Usually a small negative number. It reflects the favorable energy of hiding greasy/hydrophobic surface area away from water.
+### 4. `ΔENPOLAR` / `ΔESURF` (Non-Polar Solvation Energy)
+Hydrophobic burial contribution (typically mildly negative).
 
-## The Bottom Line (ΔG TOTAL)
-Look at the very bottom of the `.dat` file for the **TOTAL** (or ΔG binding). 
-- If the score is **-30 kcal/mol**, you have a potentially great binder.
-- If the score is **+5 kcal/mol**, the ligand will likely just float away in reality.
+## Equilibration & Outlier Checks
+1. **Use the equilibrated window** (e.g., `50–100 ns`, `startframe=501, endframe=1001, interval=5`), never un-equilibrated frame `1`.
+2. **Inspect per-frame `FINAL_RESULTS_MMPBSA.csv`** for transient desolvation spikes (e.g., a single frame `> 0 kcal/mol`) and report median alongside `mean ± SD`.
+3. **Never mix multimeric PBC-jumped trajectories** with continuum solvation calculations — always verify `gmx mindist -pi` and covalent connectivity first.

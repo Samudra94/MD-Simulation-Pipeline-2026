@@ -1,38 +1,49 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # ==============================================================================
-# Script: 05_run_mmpbsa.sh
-# Purpose: Calculates Binding Free Energy using gmx_MMPBSA.
-# Pre-requisite: You MUST have gmx_MMPBSA installed (e.g., via conda).
+# Script: 05_run_mmpbsa.sh (v2.0.0)
+# Purpose: Computes equilibrated second-half (e.g., 50-100 ns) MM-PBSA &
+#          MM-GBSA effective binding enthalpies (DeltaH_eff; -T*DeltaS omitted).
 # ==============================================================================
+set -euo pipefail
 
-TPR="../02_Simulation/md.tpr"
-XTC="../03_Analysis/md_center.xtc" # Use centered!
-TOP="../02_Simulation/topol.top"
-NDX="../01_Preparation/index.ndx"
+TPR="${1:-../02_Simulation/md.tpr}"
+XTC="${2:-../03_Analysis/md_center.xtc}"
+TOP="${3:-../02_Simulation/topol.top}"
+NDX="${4:-../01_Preparation/index.ndx}"
+RECEPTOR_GROUP="${5:-1}"
+LIGAND_GROUP="${6:-13}"
+FF_LEAP="${FF_LEAP:-oldff/leaprc.ff03,leaprc.gaff}"
+START_FRAME="${START_FRAME:-501}"
+END_FRAME="${END_FRAME:-1001}"
+INTERVAL="${INTERVAL:-5}"
+SYS_NAME="${SYS_NAME:-Protein-Ligand_Complex}"
 
-# Generate the MM-PBSA input file dynamically
 cat << EOF > mmpbsa.in
 &general
-sys_name="Protein-Ligand_Complex",
-startframe=1,
-endframe=1000,
-interval=1,
-forcefields="oldff/leaprc.ff99SB,leaprc.gaff"
+  sys_name="${SYS_NAME}",
+  startframe=${START_FRAME},
+  endframe=${END_FRAME},
+  interval=${INTERVAL},
+  forcefields="${FF_LEAP}"
 /
 &gb
-igb=5, saltcon=0.150,
+  igb=5, saltcon=0.150,
+/
+&pb
+  istrng=0.150, fillratio=4.0
 /
 EOF
 
-echo "Generated mmpbsa.in configuration file."
+echo "Generated mmpbsa.in (frames ${START_FRAME}-${END_FRAME}, stride ${INTERVAL}, GB igb=5 + PB fillratio=4.0)."
+echo "NOTE: Configurational entropy (-T*DeltaS) is NOT computed; report results strictly as effective enthalpy (DeltaH_eff)."
 
-# Define your groups from index.ndx
-# Receptor (usually Protein = 1), Ligand (usually LIG = 13)
-# Check your index.ndx to confirm these numbers!
-RECEPTOR_GROUP=1
-LIGAND_GROUP=13
+if ! mpirun -np 8 gmx_MMPBSA -O -i mmpbsa.in -cs "$TPR" -ci "$NDX" \
+        -cg "$RECEPTOR_GROUP" "$LIGAND_GROUP" -ct "$XTC" -cp "$TOP" \
+        -o FINAL_RESULTS_MMPBSA.dat -eo FINAL_RESULTS_MMPBSA.csv -nogui; then
+    echo "WARNING: mpirun -np 8 failed; retrying with -np 4..."
+    mpirun -np 4 gmx_MMPBSA -O -i mmpbsa.in -cs "$TPR" -ci "$NDX" \
+        -cg "$RECEPTOR_GROUP" "$LIGAND_GROUP" -ct "$XTC" -cp "$TOP" \
+        -o FINAL_RESULTS_MMPBSA.dat -eo FINAL_RESULTS_MMPBSA.csv -nogui
+fi
 
-echo "Running gmx_MMPBSA using MPI..."
-mpirun -np 4 gmx_MMPBSA -O -i mmpbsa.in -cs $TPR -ci $NDX -cg $RECEPTOR_GROUP $LIGAND_GROUP -ct $XTC -cp $TOP
-
-echo "MM-PBSA calculation complete. Review FINAL_RESULTS_MMPBSA.dat for binding free energy."
+echo "Done! Review FINAL_RESULTS_MMPBSA.dat and FINAL_RESULTS_MMPBSA.csv (DeltaH_eff only)."

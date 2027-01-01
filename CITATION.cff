@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this pipeline in your research, please cite it using the metadata below."
+title: "MD-Simulation-Pipeline-2026: Forensic-QC GROMACS, PandaMap, and MM/PB(GB)SA Pipeline"
+version: 2.0.0
+date-released: 2027-01-01
+license: MIT
+repository-code: "https://github.com/Samudra94/MD-Simulation-Pipeline-2026"
+authors:
+  - family-names: "Pal"
+    given-names: "Samudra"
+keywords:
+  - GROMACS
+  - Molecular Dynamics
+  - MM/PBSA
+  - MM/GBSA
+  - PandaMap
+  - MDAnalysis
+  - Reproducibility
+  - Quality Control
